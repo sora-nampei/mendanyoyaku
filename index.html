@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>面談予約システム</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:system-ui,sans-serif;background:#f5f5f3;color:#1a1a1a;min-height:100vh;}
+.hdr{background:#fff;border-bottom:1px solid #e5e5e3;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;}
+.hdr-title{font-size:16px;font-weight:600;}
+.btn{padding:6px 14px;font-size:13px;border:1px solid #d4d4d0;border-radius:8px;cursor:pointer;background:transparent;color:#1a1a1a;}
+.btn:hover{background:#f5f5f3;}
+.btn-primary{background:#1a1a1a;color:#fff;border:none;font-size:13px;padding:8px 18px;border-radius:8px;cursor:pointer;font-weight:500;}
+.btn-primary:hover{opacity:0.85;}
+.btn-danger{color:#a32d2d;border-color:#e5e5e3;}
+.btn-cal{font-size:12px;padding:5px 10px;background:#e1f5ee;border:1px solid #5dcaa5;color:#0f6e56;border-radius:8px;cursor:pointer;white-space:nowrap;}
+.btn-cal:hover{background:#9fe1cb;}
+.btn-cal-done{font-size:12px;padding:5px 10px;background:#f5f5f3;border:1px solid #e5e5e3;color:#888;border-radius:8px;cursor:pointer;white-space:nowrap;}
+.content{padding:20px;max-width:960px;margin:0 auto;}
+.center-wrap{max-width:360px;margin:60px auto;}
+.card{background:#fff;border:1px solid #e5e5e3;border-radius:12px;padding:24px;}
+.lbl{font-size:12px;color:#666;margin-bottom:5px;}
+.inp{width:100%;padding:8px 10px;font-size:14px;border:1px solid #d4d4d0;border-radius:8px;background:#fff;color:#1a1a1a;margin-bottom:12px;}
+.inp:focus{outline:2px solid #1a1a1a;outline-offset:-1px;}
+.err{font-size:12px;color:#a32d2d;margin-top:6px;}
+.slot-item{background:#fff;border:1px solid #e5e5e3;border-radius:8px;padding:10px 14px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;}
+.slot-item.mine{border-color:#1d9e75;background:#e1f5ee;}
+.s-time{font-size:15px;font-weight:500;}
+.badge-ok{background:#eaf3de;color:#3b6d11;font-size:11px;padding:2px 8px;border-radius:10px;}
+.badge-ng{background:#faece7;color:#993c1d;font-size:11px;padding:2px 8px;border-radius:10px;}
+.badge-2{background:#e6f1fb;color:#185fa5;font-size:11px;padding:2px 8px;border-radius:10px;}
+.badge-3{background:#faeeda;color:#854f0b;font-size:11px;padding:2px 8px;border-radius:10px;}
+.info-bar{background:#e6f1fb;border:1px solid #b5d4f4;border-radius:8px;padding:10px 14px;font-size:13px;color:#185fa5;margin-bottom:14px;}
+.sec-title{font-size:14px;font-weight:600;margin-bottom:10px;margin-top:16px;}
+.date-head{font-size:12px;font-weight:500;color:#666;margin:12px 0 6px;}
+.empty{text-align:center;padding:32px;color:#999;font-size:13px;}
+.res-row{background:#fff;border:1px solid #e5e5e3;border-radius:8px;padding:12px 16px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.res-row.cal-added{border-left:3px solid #1d9e75;}
+.res-row.cal-pending{border-left:3px solid #ef9f27;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+@media(max-width:640px){.two-col{grid-template-columns:1fr;}}
+.add-card{background:#fff;border:1px solid #e5e5e3;border-radius:12px;padding:16px;margin-bottom:4px;}
+.time-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;max-height:200px;overflow-y:auto;}
+.time-cb{display:flex;flex-direction:column;align-items:center;gap:3px;}
+.time-cb input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#1a1a1a;}
+.time-cb label{font-size:12px;color:#666;cursor:pointer;}
+.time-cb input:checked+label{color:#1a1a1a;font-weight:500;}
+.select-row{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;}
+.tab-row{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+.tab-btn{padding:6px 14px;font-size:13px;border:1px solid #d4d4d0;border-radius:8px;cursor:pointer;background:transparent;color:#666;}
+.tab-btn.active{background:#f5f5f3;color:#1a1a1a;font-weight:500;border-color:#888;}
+.student-row{background:#fff;border:1px solid #e5e5e3;border-radius:8px;padding:10px 14px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;}
+.del-btn{background:transparent;border:none;cursor:pointer;font-size:13px;color:#a32d2d;padding:4px 8px;}
+.type-wrap{max-width:400px;margin:60px auto;}
+.type-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;}
+.type-btn{border:1px solid #d4d4d0;border-radius:12px;padding:24px 16px;cursor:pointer;background:#fff;text-align:center;transition:border-color 0.15s,background 0.15s;}
+.type-btn:hover{border-color:#888;background:#f5f5f3;}
+.type-icon{font-size:32px;margin-bottom:10px;}
+.type-label{font-size:15px;font-weight:600;}
+.type-desc{font-size:12px;color:#666;margin-top:4px;}
+.legend{display:flex;gap:16px;margin-bottom:14px;font-size:12px;color:#666;align-items:center;}
+.legend-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px;}
+.status-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:13px;flex-shrink:0;}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:100;}
+.modal-box{background:#fff;border-radius:12px;padding:24px;width:310px;margin:0 16px;}
+.modal-box h3{font-size:16px;font-weight:600;margin-bottom:8px;}
+.modal-box p{font-size:13px;color:#666;margin-bottom:14px;}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+.qr-card{background:#fff;border:1px solid #e5e5e3;border-radius:12px;padding:24px;text-align:center;max-width:320px;}
+.qr-card h3{font-size:15px;font-weight:600;margin-bottom:4px;}
+.qr-card p{font-size:12px;color:#666;margin-bottom:18px;}
+.qr-url{font-size:11px;color:#666;margin-top:12px;word-break:break-all;background:#f5f5f3;padding:8px 10px;border-radius:8px;}
+.qr-actions{display:flex;gap:8px;justify-content:center;margin-top:14px;}
+.loading{text-align:center;padding:60px;color:#999;font-size:14px;}
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid #e5e5e3;border-top-color:#1a1a1a;border-radius:50%;animation:spin 0.7s linear infinite;margin-right:8px;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.toast{position:fixed;bottom:20px;right:20px;background:#1a1a1a;color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;z-index:200;opacity:0;transition:opacity 0.25s;pointer-events:none;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading"><span class="spinner"></span>読み込み中...</div></div>
+<div class="toast" id="toast"></div>
+<script>
+// ===================== 設定：ここを書き換えてください =====================
+var SUPABASE_URL = 'https://lmbsfwxawbkdouslallq.supabase.co';      // 例: https://lmbsfwxawbkdouslallq.supabase.co
+var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtYnNmd3hhd2JrZG91c2xhbGxxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxODU3ODYsImV4cCI6MjA5NDc2MTc4Nn0.2UbiOcHFzBo2JTB8YR-AdgRk-L5gi-cfZV9KDyVa7eQ'; // 例: eyJhbGci...
+var ADMIN_PASS   = 'admin123';               // 管理者パスワード（任意に変更可）
+// =========================================================================
+
+var HOURS=['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30'];
+var db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+var screen='login',role=null,sid=null,sname=null,meetingType=null,modalId=null,adminTab='slots';
+
+function fmtDate(d){var dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});}
+function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2800);}
+function buildGcalUrl(s){
+  var start=s.date.replace(/-/g,'')+'T'+s.time.replace(':','')+'00';
+  var totalMin=parseInt(s.time.split(':')[0])*60+parseInt(s.time.split(':')[1])+30;
+  var eh=Math.floor(totalMin/60),em=totalMin%60;
+  var end=s.date.replace(/-/g,'')+'T'+String(eh).padStart(2,'0')+String(em).padStart(2,'0')+'00';
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent((s.meeting_type||'')+'面談: '+s.booked_name)+'&dates='+start+'/'+end+'&details='+encodeURIComponent('生徒番号: '+s.booked_by+'\n氏名: '+s.booked_name+'\n面談種別: '+(s.meeting_type||'')+'面談');
+}
+
+async function render(){
+  var app=document.getElementById('app');
+  var html='';
+  if(screen==='login') html=renderLogin();
+  else if(screen==='select-type') html=renderSelectType();
+  else if(screen==='admin') html=await renderAdmin();
+  else if(screen==='student') html=await renderStudent();
+  app.innerHTML=html;
+  if(screen==='admin'&&adminTab==='qr') setTimeout(buildQR,100);
+}
+
+function renderLogin(){
+  return '<div class="hdr"><span class="hdr-title">面談予約システム</span></div>'+
+  '<div class="content"><div class="center-wrap"><div class="card">'+
+  '<h2 style="font-size:20px;font-weight:600;margin-bottom:6px;">ログイン</h2>'+
+  '<p style="font-size:13px;color:#666;margin-bottom:20px;">生徒番号または管理者IDを入力</p>'+
+  '<div class="lbl">生徒番号 / 管理者ID</div><input class="inp" id="lid" placeholder="例: 1001 または admin"/>'+
+  '<div class="lbl">パスワード（管理者のみ）</div><input class="inp" type="password" id="lpw" placeholder="管理者のみ入力"/>'+
+  '<button class="btn-primary" style="width:100%" onclick="doLogin()">ログイン</button>'+
+  '<div class="err" id="lerr"></div></div></div></div>';
+}
+
+function renderSelectType(){
+  return '<div class="hdr"><span class="hdr-title">面談予約システム</span><button class="btn" onclick="logout()">ログアウト</button></div>'+
+  '<div class="content"><div class="type-wrap"><div class="card">'+
+  '<h2 style="font-size:18px;font-weight:600;margin-bottom:6px;">面談の種別を選択</h2>'+
+  '<p style="font-size:13px;color:#666;">'+sname+'さん、予約する面談の種別を選んでください</p>'+
+  '<div class="type-options">'+
+  '<div class="type-btn" onclick="selectType(\'二者\')"><div class="type-icon">👤</div><div class="type-label">二者面談</div><div class="type-desc">生徒と担任</div></div>'+
+  '<div class="type-btn" onclick="selectType(\'三者\')"><div class="type-icon">👨‍👩‍👧</div><div class="type-label">三者面談</div><div class="type-desc">生徒・保護者・担任</div></div>'+
+  '</div></div></div></div>';
+}
+
+async function renderAdmin(){
+  var tabs='<div class="tab-row">'+
+  '<button class="tab-btn'+(adminTab==='slots'?' active':'')+'" onclick="setTab(\'slots\')">スロット管理</button>'+
+  '<button class="tab-btn'+(adminTab==='reservations'?' active':'')+'" onclick="setTab(\'reservations\')">予約一覧</button>'+
+  '<button class="tab-btn'+(adminTab==='students'?' active':'')+'" onclick="setTab(\'students\')">生徒設定</button>'+
+  '<button class="tab-btn'+(adminTab==='qr'?' active':'')+'" onclick="setTab(\'qr\')">QRコード</button>'+
+  '</div>';
+  var body='';
+  if(adminTab==='slots') body=await renderAdminSlots();
+  else if(adminTab==='reservations') body=await renderAdminReservations();
+  else if(adminTab==='students') body=await renderAdminStudents();
+  else if(adminTab==='qr') body=renderQR();
+  return '<div class="hdr"><span class="hdr-title">管理者画面</span><button class="btn" onclick="logout()">ログアウト</button></div>'+
+  '<div class="content">'+tabs+body+'</div>';
+}
+
+async function renderAdminSlots(){
+  var res=await db.from('slots').select('*').order('date').order('time');
+  var slots=res.data||[];
+  var grouped={};
+  slots.forEach(function(s){if(!grouped[s.date])grouped[s.date]=[];grouped[s.date].push(s);});
+  var dates=Object.keys(grouped).sort();
+  var cbHTML='<div class="time-grid">';
+  HOURS.forEach(function(h){cbHTML+='<div class="time-cb"><input type="checkbox" id="cb_'+h.replace(':','')+'" value="'+h+'"><label for="cb_'+h.replace(':','')+'">'+h+'</label></div>';});
+  cbHTML+='</div>';
+  var html='<div class="two-col"><div>'+
+  '<div class="sec-title" style="margin-top:0">面談可能時間の一括追加</div>'+
+  '<div class="add-card">'+
+  '<div class="lbl">日付</div><input class="inp" type="date" id="ndate"/>'+
+  '<div class="lbl">追加する時間帯（8:00〜21:00）</div>'+
+  '<div class="select-row">'+
+  '<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="selectAll()">すべて</button>'+
+  '<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="selectAM()">午前</button>'+
+  '<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="selectPM()">午後</button>'+
+  '<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="clearAll()">クリア</button>'+
+  '</div>'+cbHTML+
+  '<button class="btn-primary" style="width:100%;margin-top:4px;" onclick="addBulkSlots()">選択した時間を追加</button>'+
+  '<div style="font-size:12px;color:#0f6e56;margin-top:8px;" id="added-msg"></div></div>'+
+  '<div class="sec-title">登録済みスロット</div>';
+  if(dates.length===0){html+='<div class="empty">スロットがありません</div>';}
+  else{dates.forEach(function(d){
+    html+='<div class="date-head">'+fmtDate(d)+'</div>';
+    grouped[d].forEach(function(s){
+      html+='<div class="slot-item"><div><div class="s-time">'+s.time+'</div>'+(s.booked_by?'<div style="font-size:12px;color:#666;">'+s.booked_name+'（'+s.booked_by+'）</div>':'')+
+      '</div><div style="display:flex;gap:6px;align-items:center;">'+
+      (s.booked_by?(s.meeting_type==='三者'?'<span class="badge-3">三者</span>':'<span class="badge-2">二者</span>')+'<span class="badge-ng">予約済</span>':'<span class="badge-ok">空き</span>')+
+      '<button class="btn btn-danger" onclick="delSlot('+s.id+')">削除</button></div></div>';
+    });
+  });}
+  html+='</div></div>';return html;
+}
+
+async function renderAdminReservations(){
+  var res=await db.from('slots').select('*').not('booked_by','is',null).order('date').order('time');
+  var reserved=res.data||[];
+  var total=reserved.length,added=reserved.filter(function(s){return s.cal_added;}).length;
+  var html='<div class="sec-title" style="margin-top:0">予約一覧 <span style="background:#d85a30;color:#fff;font-size:11px;padding:1px 6px;border-radius:10px;margin-left:4px;">'+total+'</span></div>'+
+  '<div class="legend"><span><span class="legend-dot" style="background:#1d9e75;"></span>追加済み: '+added+'件</span><span><span class="legend-dot" style="background:#ef9f27;"></span>未追加: '+(total-added)+'件</span></div>';
+  if(total===0) return html+'<div class="empty">予約はまだありません</div>';
+  reserved.forEach(function(s){
+    var tm=parseInt(s.time.split(':')[0])*60+parseInt(s.time.split(':')[1])+30;
+    var eh=Math.floor(tm/60),em=tm%60;
+    var endStr=String(eh).padStart(2,'0')+':'+String(em).padStart(2,'0');
+    html+='<div class="res-row '+(s.cal_added?'cal-added':'cal-pending')+'">'+
+    '<div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">'+
+    '<div class="status-icon" style="background:'+(s.cal_added?'#eaf3de':'#faeeda')+';">'+(s.cal_added?'✓':'!')+'</div>'+
+    '<div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:14px;font-weight:500;">'+s.booked_name+'</span><span style="font-size:12px;color:#666;">（'+s.booked_by+'）</span>'+(s.meeting_type==='三者'?'<span class="badge-3">三者面談</span>':'<span class="badge-2">二者面談</span>')+'</div>'+
+    '<div style="font-size:12px;color:#666;margin-top:2px;">'+fmtDate(s.date)+' '+s.time+'〜'+endStr+'</div></div></div>'+
+    (s.cal_added?'<button class="btn-cal-done" onclick="reopenGcal('+s.id+')">📅 追加済み</button>':'<button class="btn-cal" onclick="openGcal('+s.id+')">📅 カレンダーに追加</button>')+
+    '</div>';
+  });
+  return html;
+}
+
+async function renderAdminStudents(){
+  var res=await db.from('students').select('*').order('id');
+  var sts=res.data||[];
+  var html='<div class="sec-title" style="margin-top:0">生徒一覧</div>';
+  if(sts.length===0){html+='<div class="empty">生徒が登録されていません</div>';}
+  else{sts.forEach(function(s){
+    html+='<div class="student-row"><div><span style="font-size:14px;font-weight:500;">'+s.name+'</span>'+
+    '<span style="font-size:12px;color:#666;margin-left:8px;">生徒番号: '+s.id+'</span></div>'+
+    '<button class="del-btn" onclick="delStudent(\''+s.id+'\')">削除</button></div>';
+  });}
+  html+='<div class="sec-title">生徒を追加</div><div class="add-card">'+
+  '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">'+
+  '<div style="flex:1;min-width:100px;"><div class="lbl">生徒番号</div><input class="inp" id="new-sid" placeholder="例: 1006" style="margin-bottom:0;"/></div>'+
+  '<div style="flex:2;min-width:140px;"><div class="lbl">氏名</div><input class="inp" id="new-sname" placeholder="例: 山本 次郎" style="margin-bottom:0;"/></div>'+
+  '<button class="btn-primary" onclick="addStudent()">追加</button></div></div>';
+  return html;
+}
+
+function renderQR(){
+  var url=window.location.href.split('?')[0].split('#')[0];
+  return '<div class="sec-title" style="margin-top:0">生徒用QRコード</div>'+
+  '<div class="qr-card">'+
+  '<h3>面談予約システム</h3><p>このQRコードを生徒に配布してください</p>'+
+  '<div id="qr-canvas" style="display:inline-block;"></div>'+
+  '<div class="qr-url" id="qr-url-text">'+url+'</div>'+
+  '<div class="qr-actions"><button class="btn" onclick="copyUrl()">URLをコピー</button><button class="btn-primary" onclick="printQR()">印刷する</button></div></div>'+
+  '<div class="add-card" style="margin-top:12px;max-width:320px;">'+
+  '<div class="lbl">URLを手動で変更する場合</div>'+
+  '<div style="display:flex;gap:8px;"><input class="inp" id="custom-url" placeholder="https://..." style="margin-bottom:0;flex:1;" value="'+url+'"/>'+
+  '<button class="btn-primary" onclick="updateQR()" style="white-space:nowrap;">更新</button></div></div>';
+}
+
+async function renderStudent(){
+  var res=await db.from('slots').select('*').order('date').order('time');
+  var allSlots=res.data||[];
+  var mySlot=allSlots.find(function(s){return s.booked_by===sid;});
+  var visible=allSlots.filter(function(s){return !s.booked_by||s.booked_by===sid;});
+  var dates=[...new Set(visible.map(function(s){return s.date;}))].sort();
+  var html='<div class="hdr"><span class="hdr-title">こんにちは、'+sname+'さん</span><button class="btn" onclick="logout()">ログアウト</button></div><div class="content">';
+  html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;"><span style="font-size:13px;color:#666;">選択中:</span>'+
+  (meetingType==='三者'?'<span class="badge-3">三者面談</span>':'<span class="badge-2">二者面談</span>')+
+  '<button class="btn" style="font-size:12px;padding:3px 10px;" onclick="backToSelectType()">変更</button></div>';
+  if(mySlot) html+='<div class="info-bar">✅ 予約済み（'+mySlot.meeting_type+'面談）: '+fmtDate(mySlot.date)+' '+mySlot.time+'</div>';
+  html+='<div class="sec-title" style="margin-top:0">面談可能な日時</div>';
+  if(dates.length===0){html+='<div class="empty">現在予約可能な時間はありません</div>';}
+  else{dates.forEach(function(d){
+    html+='<div class="date-head">'+fmtDate(d)+'</div>';
+    visible.filter(function(s){return s.date===d;}).forEach(function(s){
+      var isMe=s.booked_by===sid;
+      html+='<div class="slot-item'+(isMe?' mine':'')+'"><div class="s-time">'+s.time+'</div>';
+      if(isMe) html+='<button class="btn btn-danger" onclick="cancelBook('+s.id+')">予約取消</button>';
+      else if(mySlot) html+='<span style="font-size:12px;color:#999;">予約不可</span>';
+      else html+='<button class="btn-primary" onclick="openModal('+s.id+')">予約する</button>';
+      html+='</div>';
+    });
+  });}
+  if(modalId!==null){
+    var ms=allSlots.find(function(x){return x.id===modalId;});
+    if(ms){
+      html+='<div class="modal-overlay"><div class="modal-box">'+
+      '<h3>面談を予約する</h3><p>'+fmtDate(ms.date)+' '+ms.time+' に予約しますか？</p>'+
+      '<div style="margin-bottom:8px;">'+(meetingType==='三者'?'<span class="badge-3">三者面談</span>':'<span class="badge-2">二者面談</span>')+'</div>'+
+      '<div class="modal-btns"><button class="btn" onclick="closeModal()">キャンセル</button>'+
+      '<button class="btn-primary" onclick="confirmBook('+ms.id+')">予約確定</button></div></div></div>';
+    }
+  }
+  html+='</div>';return html;
+}
+
+function buildQR(){
+  var el=document.getElementById('qr-canvas');
+  if(!el||typeof QRCode==='undefined')return;
+  el.innerHTML='';
+  var url=(document.getElementById('custom-url')||{value:window.location.href}).value;
+  new QRCode(el,{text:url,width:200,height:200,colorDark:'#1a1a1a',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+}
+function updateQR(){
+  var u=document.getElementById('custom-url').value.trim();
+  if(!u){toast('URLを入力してください');return;}
+  var el=document.getElementById('qr-canvas');if(el)el.innerHTML='';
+  var txt=document.getElementById('qr-url-text');if(txt)txt.textContent=u;
+  new QRCode(el,{text:u,width:200,height:200,colorDark:'#1a1a1a',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  toast('QRコードを更新しました');
+}
+function copyUrl(){
+  var u=document.getElementById('custom-url')?document.getElementById('custom-url').value:window.location.href;
+  navigator.clipboard.writeText(u).then(function(){toast('URLをコピーしました');}).catch(function(){toast('コピーできませんでした');});
+}
+function printQR(){
+  var canvas=document.querySelector('#qr-canvas canvas');
+  if(!canvas){toast('QRコードを先に表示してください');return;}
+  var url=document.getElementById('qr-url-text')?document.getElementById('qr-url-text').textContent:window.location.href;
+  var img=canvas.toDataURL('image/png');
+  var w=window.open('','_blank');
+  w.document.write('<html><head><title>面談予約QRコード</title><style>body{font-family:sans-serif;text-align:center;padding:48px;}h2{margin-bottom:8px;}p{color:#666;font-size:14px;margin-bottom:24px;}img{display:block;margin:0 auto 16px;}small{font-size:11px;color:#999;word-break:break-all;display:block;max-width:280px;margin:0 auto;}</style></head><body>');
+  w.document.write('<h2>面談予約システム</h2><p>QRコードを読み取って予約してください</p><img src="'+img+'" width="220" height="220"/><small>'+url+'</small></body></html>');
+  w.document.close();setTimeout(function(){w.print();},400);
+}
+
+async function doLogin(){
+  var id=document.getElementById('lid').value.trim(),pw=document.getElementById('lpw').value.trim();
+  if(id==='admin'&&pw===ADMIN_PASS){role='admin';screen='admin';render();return;}
+  var res=await db.from('students').select('*').eq('id',id).single();
+  if(res.data){role='student';sid=id;sname=res.data.name;screen='select-type';render();return;}
+  document.getElementById('lerr').textContent='入力内容が正しくありません。';
+}
+function logout(){role=null;sid=null;sname=null;meetingType=null;screen='login';modalId=null;render();}
+function selectType(t){meetingType=t;screen='student';render();}
+function backToSelectType(){screen='select-type';render();}
+function setTab(t){adminTab=t;render();}
+function selectAll(){HOURS.forEach(function(h){var c=document.getElementById('cb_'+h.replace(':',''));if(c)c.checked=true;});}
+function clearAll(){HOURS.forEach(function(h){var c=document.getElementById('cb_'+h.replace(':',''));if(c)c.checked=false;});}
+function selectAM(){HOURS.forEach(function(h){var c=document.getElementById('cb_'+h.replace(':',''));if(c)c.checked=parseInt(h)<12;});}
+function selectPM(){HOURS.forEach(function(h){var c=document.getElementById('cb_'+h.replace(':',''));if(c)c.checked=parseInt(h)>=12;});}
+
+async function addBulkSlots(){
+  var d=document.getElementById('ndate').value;
+  if(!d){toast('日付を選択してください');return;}
+  var checked=HOURS.filter(function(h){var c=document.getElementById('cb_'+h.replace(':',''));return c&&c.checked;});
+  if(checked.length===0){toast('時間帯を1つ以上選択してください');return;}
+  var rows=checked.map(function(t){return{date:d,time:t};});
+  var res=await db.from('slots').upsert(rows,{onConflict:'date,time',ignoreDuplicates:true});
+  if(res.error){toast('エラー: '+res.error.message);return;}
+  toast(fmtDate(d)+' にスロットを追加しました');render();
+}
+async function delSlot(id){
+  var res=await db.from('slots').select('booked_by').eq('id',id).single();
+  if(res.data&&res.data.booked_by){toast('予約済みのスロットは削除できません');return;}
+  await db.from('slots').delete().eq('id',id);
+  toast('スロットを削除しました');render();
+}
+async function addStudent(){
+  var id=document.getElementById('new-sid').value.trim(),nm=document.getElementById('new-sname').value.trim();
+  if(!id||!nm){toast('生徒番号と氏名を入力してください');return;}
+  var res=await db.from('students').insert({id:id,name:nm});
+  if(res.error){toast('エラー: '+(res.error.code==='23505'?'その生徒番号はすでに登録されています':res.error.message));return;}
+  toast(nm+'さんを登録しました');render();
+}
+async function delStudent(id){
+  var res=await db.from('slots').select('id').eq('booked_by',id).limit(1);
+  if(res.data&&res.data.length>0){toast('予約中の生徒は削除できません');return;}
+  await db.from('students').delete().eq('id',id);
+  toast('生徒を削除しました');render();
+}
+async function openGcal(id){
+  var res=await db.from('slots').select('*').eq('id',id).single();
+  if(!res.data)return;
+  await db.from('slots').update({cal_added:true}).eq('id',id);
+  window.open(buildGcalUrl(res.data),'_blank');render();
+}
+async function reopenGcal(id){
+  var res=await db.from('slots').select('*').eq('id',id).single();
+  if(res.data)window.open(buildGcalUrl(res.data),'_blank');
+}
+function openModal(id){modalId=id;render();}
+function closeModal(){modalId=null;render();}
+async function confirmBook(id){
+  var res=await db.from('slots').update({booked_by:sid,booked_name:sname,meeting_type:meetingType,cal_added:false}).eq('id',id).is('booked_by',null);
+  if(res.error){toast('予約に失敗しました（すでに予約済みの可能性があります）');closeModal();return;}
+  modalId=null;toast('予約が完了しました！');render();
+}
+async function cancelBook(id){
+  await db.from('slots').update({booked_by:null,booked_name:null,meeting_type:null,cal_added:false}).eq('id',id);
+  toast('予約を取り消しました');render();
+}
+render();
+</script>
+</body>
+</html>
