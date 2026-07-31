@@ -33,6 +33,7 @@ body{font-family:system-ui,sans-serif;background:#f5f5f3;color:#1a1a1a;min-heigh
 .badge-ng{background:#faece7;color:#993c1d;font-size:11px;padding:2px 8px;border-radius:10px;}
 .badge-2{background:#e6f1fb;color:#185fa5;font-size:11px;padding:2px 8px;border-radius:10px;}
 .badge-3{background:#faeeda;color:#854f0b;font-size:11px;padding:2px 8px;border-radius:10px;}
+.badge-changed{background:#fce7f3;color:#9d174d;font-size:11px;padding:2px 8px;border-radius:10px;}
 .info-bar{background:#e6f1fb;border:1px solid #b5d4f4;border-radius:8px;padding:10px 14px;font-size:13px;color:#185fa5;margin-bottom:14px;}
 .sec-title{font-size:14px;font-weight:600;margin-bottom:10px;margin-top:16px;}
 .date-head{font-size:12px;font-weight:500;color:#666;margin:12px 0 6px;}
@@ -61,7 +62,7 @@ body{font-family:system-ui,sans-serif;background:#f5f5f3;color:#1a1a1a;min-heigh
 .type-icon{font-size:32px;margin-bottom:10px;}
 .type-label{font-size:15px;font-weight:600;}
 .type-desc{font-size:12px;color:#666;margin-top:4px;}
-.legend{display:flex;gap:16px;margin-bottom:14px;font-size:12px;color:#666;align-items:center;}
+.legend{display:flex;gap:16px;margin-bottom:14px;font-size:12px;color:#666;align-items:center;flex-wrap:wrap;}
 .legend-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px;}
 .status-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:13px;flex-shrink:0;}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:100;}
@@ -79,24 +80,37 @@ body{font-family:system-ui,sans-serif;background:#f5f5f3;color:#1a1a1a;min-heigh
 @keyframes spin{to{transform:rotate(360deg);}}
 .toast{position:fixed;bottom:20px;right:20px;background:#1a1a1a;color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;z-index:200;opacity:0;transition:opacity 0.25s;pointer-events:none;}
 .toast.show{opacity:1;}
+.admin-row{background:#fff;border:1px solid #e5e5e3;border-radius:8px;padding:10px 14px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;}
 </style>
 </head>
 <body>
 <div id="app"><div class="loading"><span class="spinner"></span>読み込み中...</div></div>
 <div class="toast" id="toast"></div>
 <script>
-// ===================== 設定：ここを書き換えてください =====================
-var SUPABASE_URL = 'https://lmbsfwxawbkdouslallq.supabase.co';      // 例: https://lmbsfwxawbkdouslallq.supabase.co
-var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtYnNmd3hhd2JrZG91c2xhbGxxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxODU3ODYsImV4cCI6MjA5NDc2MTc4Nn0.2UbiOcHFzBo2JTB8YR-AdgRk-L5gi-cfZV9KDyVa7eQ'; // 例: eyJhbGci...
-var ADMIN_PASS   = 'admin123';               // 管理者パスワード（任意に変更可）
-// =========================================================================
+var SUPABASE_URL = 'https://lmbsfwxawbkdouslallq.supabase.co';
+var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtYnNmd3hhd2JrZG91c2xhbGxxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxODU3ODYsImV4cCI6MjA5NDc2MTc4Nn0.2UbiOcHFzBo2JTB8YR-AdgRk-L5gi-cfZV9KDyVa7eQ';
 
 var HOURS=['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30'];
 var db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-var screen='login',role=null,sid=null,sname=null,meetingType=null,modalId=null,adminTab='slots';
+
+// ① 管理者ごとの状態
+var screen='login',role=null;
+var adminId=null,adminName=null; // 管理者用
+var sid=null,sname=null,meetingType=null; // 生徒用
+var modalId=null,adminTab='slots';
 
 function fmtDate(d){var dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});}
 function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2800);}
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function isPastSlot(s){
+  var today=todayStr();
+  if(s.date<today)return true;
+  if(s.date>today)return false;
+  var now=new Date();
+  var nowMin=now.getHours()*60+now.getMinutes();
+  var slotMin=parseInt(s.time.split(':')[0])*60+parseInt(s.time.split(':')[1]);
+  return slotMin<nowMin;
+}
 function buildGcalUrl(s){
   var start=s.date.replace(/-/g,'')+'T'+s.time.replace(':','')+'00';
   var totalMin=parseInt(s.time.split(':')[0])*60+parseInt(s.time.split(':')[1])+30;
@@ -116,17 +130,38 @@ async function render(){
   if(screen==='admin'&&adminTab==='qr') setTimeout(buildQR,100);
 }
 
+// ===== ログイン =====
 function renderLogin(){
   return '<div class="hdr"><span class="hdr-title">面談予約システム</span></div>'+
   '<div class="content"><div class="center-wrap"><div class="card">'+
   '<h2 style="font-size:20px;font-weight:600;margin-bottom:6px;">ログイン</h2>'+
   '<p style="font-size:13px;color:#666;margin-bottom:20px;">生徒番号または管理者IDを入力</p>'+
-  '<div class="lbl">生徒番号 / 管理者ID</div><input class="inp" id="lid" placeholder="例: 1001 または admin"/>'+
-  '<div class="lbl">パスワード（管理者のみ）</div><input class="inp" type="password" id="lpw" placeholder="管理者のみ入力"/>'+
+  '<div class="lbl">生徒番号 / 管理者ID</div><input class="inp" id="lid" placeholder="例: 1001 または admin001"/>'+
+  '<div class="lbl">パスワード</div><input class="inp" type="password" id="lpw" placeholder="パスワードを入力"/>'+
   '<button class="btn-primary" style="width:100%" onclick="doLogin()">ログイン</button>'+
   '<div class="err" id="lerr"></div></div></div></div>';
 }
 
+async function doLogin(){
+  var id=document.getElementById('lid').value.trim(),pw=document.getElementById('lpw').value.trim();
+  // ① 管理者テーブルで認証
+  var ares=await db.from('admins').select('*').eq('id',id).eq('password',pw).single();
+  if(ares.data){
+    role='admin';adminId=ares.data.id;adminName=ares.data.name;
+    screen='admin';render();return;
+  }
+  // 生徒認証
+  var sres=await db.from('students').select('*').eq('id',id).single();
+  if(sres.data){role='student';sid=id;sname=sres.data.name;screen='select-type';render();return;}
+  document.getElementById('lerr').textContent='入力内容が正しくありません。';
+}
+
+function logout(){
+  role=null;adminId=null;adminName=null;sid=null;sname=null;meetingType=null;
+  screen='login';modalId=null;render();
+}
+
+// ===== 面談種別選択 =====
 function renderSelectType(){
   return '<div class="hdr"><span class="hdr-title">面談予約システム</span><button class="btn" onclick="logout()">ログアウト</button></div>'+
   '<div class="content"><div class="type-wrap"><div class="card">'+
@@ -137,26 +172,32 @@ function renderSelectType(){
   '<div class="type-btn" onclick="selectType(\'三者\')"><div class="type-icon">👨‍👩‍👧</div><div class="type-label">三者面談</div><div class="type-desc">生徒・保護者・担任</div></div>'+
   '</div></div></div></div>';
 }
+function selectType(t){meetingType=t;screen='student';render();}
+function backToSelectType(){screen='select-type';render();}
 
+// ===== 管理者画面 =====
 async function renderAdmin(){
   var tabs='<div class="tab-row">'+
   '<button class="tab-btn'+(adminTab==='slots'?' active':'')+'" onclick="setTab(\'slots\')">スロット管理</button>'+
   '<button class="tab-btn'+(adminTab==='reservations'?' active':'')+'" onclick="setTab(\'reservations\')">予約一覧</button>'+
   '<button class="tab-btn'+(adminTab==='students'?' active':'')+'" onclick="setTab(\'students\')">生徒設定</button>'+
+  '<button class="tab-btn'+(adminTab==='admins'?' active':'')+'" onclick="setTab(\'admins\')">管理者設定</button>'+
   '<button class="tab-btn'+(adminTab==='qr'?' active':'')+'" onclick="setTab(\'qr\')">QRコード</button>'+
   '</div>';
   var body='';
   if(adminTab==='slots') body=await renderAdminSlots();
   else if(adminTab==='reservations') body=await renderAdminReservations();
   else if(adminTab==='students') body=await renderAdminStudents();
+  else if(adminTab==='admins') body=await renderAdminAdmins();
   else if(adminTab==='qr') body=renderQR();
-  return '<div class="hdr"><span class="hdr-title">管理者画面</span><button class="btn" onclick="logout()">ログアウト</button></div>'+
+  return '<div class="hdr"><span class="hdr-title">管理者画面 — '+adminName+' ('+adminId+')</span><button class="btn" onclick="logout()">ログアウト</button></div>'+
   '<div class="content">'+tabs+body+'</div>';
 }
 
+// ① 自分のスロットのみ表示
 async function renderAdminSlots(){
-  var res=await db.from('slots').select('*').order('date').order('time');
-  var slots=res.data||[];
+  var res=await db.from('slots').select('*').eq('admin_id',adminId).order('date').order('time');
+  var slots=(res.data||[]).filter(function(s){return !isPastSlot(s);});
   var grouped={};
   slots.forEach(function(s){if(!grouped[s.date])grouped[s.date]=[];grouped[s.date].push(s);});
   var dates=Object.keys(grouped).sort();
@@ -167,7 +208,7 @@ async function renderAdminSlots(){
   '<div class="sec-title" style="margin-top:0">面談可能時間の一括追加</div>'+
   '<div class="add-card">'+
   '<div class="lbl">日付</div><input class="inp" type="date" id="ndate"/>'+
-  '<div class="lbl">追加する時間帯（8:00〜21:00）</div>'+
+  '<div class="lbl">追加する時間帯（8:00〜21:30）</div>'+
   '<div class="select-row">'+
   '<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="selectAll()">すべて</button>'+
   '<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="selectAM()">午前</button>'+
@@ -190,13 +231,25 @@ async function renderAdminSlots(){
   html+='</div></div>';return html;
 }
 
+// ① 自分の予約のみ表示、② 変更済みバッジ、③ 予約削除ボタン
 async function renderAdminReservations(){
-  var res=await db.from('slots').select('*').not('booked_by','is',null).order('date').order('time');
-  var reserved=res.data||[];
+  var res=await db.from('slots').select('*').eq('admin_id',adminId).not('booked_by','is',null).order('date').order('time');
+  var allR=res.data||[];
+  var reserved=allR.filter(function(s){return !isPastSlot(s);});
+  var pastCount=allR.filter(function(s){return isPastSlot(s);}).length;
   var total=reserved.length,added=reserved.filter(function(s){return s.cal_added;}).length;
+  var changedCount=reserved.filter(function(s){return s.is_changed;}).length;
+
   var html='<div class="sec-title" style="margin-top:0">予約一覧 <span style="background:#d85a30;color:#fff;font-size:11px;padding:1px 6px;border-radius:10px;margin-left:4px;">'+total+'</span></div>'+
-  '<div class="legend"><span><span class="legend-dot" style="background:#1d9e75;"></span>追加済み: '+added+'件</span><span><span class="legend-dot" style="background:#ef9f27;"></span>未追加: '+(total-added)+'件</span></div>';
+  '<div class="legend">'+
+  '<span><span class="legend-dot" style="background:#1d9e75;"></span>追加済み: '+added+'件</span>'+
+  '<span><span class="legend-dot" style="background:#ef9f27;"></span>未追加: '+(total-added)+'件</span>'+
+  (changedCount>0?'<span><span class="legend-dot" style="background:#9d174d;"></span>変更済み: '+changedCount+'件</span>':'')+
+  '<label style="margin-left:auto;display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;"><input type="checkbox" id="show-past-cb" onchange="togglePastRes()"/> 過去の予約を表示（'+pastCount+'件）</label>'+
+  '</div>';
+
   if(total===0) return html+'<div class="empty">予約はまだありません</div>';
+
   reserved.forEach(function(s){
     var tm=parseInt(s.time.split(':')[0])*60+parseInt(s.time.split(':')[1])+30;
     var eh=Math.floor(tm/60),em=tm%60;
@@ -204,29 +257,64 @@ async function renderAdminReservations(){
     html+='<div class="res-row '+(s.cal_added?'cal-added':'cal-pending')+'">'+
     '<div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">'+
     '<div class="status-icon" style="background:'+(s.cal_added?'#eaf3de':'#faeeda')+';">'+(s.cal_added?'✓':'!')+'</div>'+
-    '<div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="font-size:14px;font-weight:500;">'+s.booked_name+'</span><span style="font-size:12px;color:#666;">（'+s.booked_by+'）</span>'+(s.meeting_type==='三者'?'<span class="badge-3">三者面談</span>':'<span class="badge-2">二者面談</span>')+'</div>'+
+    '<div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'+
+    '<span style="font-size:14px;font-weight:500;">'+s.booked_name+'</span>'+
+    '<span style="font-size:12px;color:#666;">（'+s.booked_by+'）</span>'+
+    (s.meeting_type==='三者'?'<span class="badge-3">三者面談</span>':'<span class="badge-2">二者面談</span>')+
+    // ② 変更済みバッジ
+    (s.is_changed?'<span class="badge-changed">⚠ 変更済</span>':'')+
+    '</div>'+
     '<div style="font-size:12px;color:#666;margin-top:2px;">'+fmtDate(s.date)+' '+s.time+'〜'+endStr+'</div></div></div>'+
+    '<div style="display:flex;gap:6px;flex-shrink:0;">'+
     (s.cal_added?'<button class="btn-cal-done" onclick="reopenGcal('+s.id+')">📅 追加済み</button>':'<button class="btn-cal" onclick="openGcal('+s.id+')">📅 カレンダーに追加</button>')+
-    '</div>';
+    // ③ 管理者による予約削除
+    '<button class="btn btn-danger" onclick="deleteReservation('+s.id+')" style="font-size:12px;padding:5px 10px;">削除</button>'+
+    '</div></div>';
   });
   return html;
 }
 
+// ① 自分の担当生徒のみ表示・追加
 async function renderAdminStudents(){
-  var res=await db.from('students').select('*').order('id');
+  var res=await db.from('students').select('*').eq('admin_id',adminId).order('id');
   var sts=res.data||[];
-  var html='<div class="sec-title" style="margin-top:0">生徒一覧</div>';
-  if(sts.length===0){html+='<div class="empty">生徒が登録されていません</div>';}
+  var html='<div class="sec-title" style="margin-top:0">担当生徒一覧</div>';
+  if(sts.length===0){html+='<div class="empty">担当生徒が登録されていません</div>';}
   else{sts.forEach(function(s){
-    html+='<div class="student-row"><div><span style="font-size:14px;font-weight:500;">'+s.name+'</span>'+
+    html+='<div class="student-row"><div>'+
+    '<span style="font-size:14px;font-weight:500;">'+s.name+'</span>'+
     '<span style="font-size:12px;color:#666;margin-left:8px;">生徒番号: '+s.id+'</span></div>'+
     '<button class="del-btn" onclick="delStudent(\''+s.id+'\')">削除</button></div>';
   });}
-  html+='<div class="sec-title">生徒を追加</div><div class="add-card">'+
+  html+='<div class="sec-title">担当生徒を追加</div><div class="add-card">'+
   '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">'+
   '<div style="flex:1;min-width:100px;"><div class="lbl">生徒番号</div><input class="inp" id="new-sid" placeholder="例: 1006" style="margin-bottom:0;"/></div>'+
   '<div style="flex:2;min-width:140px;"><div class="lbl">氏名</div><input class="inp" id="new-sname" placeholder="例: 山本 次郎" style="margin-bottom:0;"/></div>'+
   '<button class="btn-primary" onclick="addStudent()">追加</button></div></div>';
+  return html;
+}
+
+// ① 管理者設定タブ
+async function renderAdminAdmins(){
+  var res=await db.from('admins').select('*').order('id');
+  var admins=res.data||[];
+  var html='<div class="sec-title" style="margin-top:0">管理者一覧</div>';
+  admins.forEach(function(a){
+    html+='<div class="admin-row"><div>'+
+    '<span style="font-size:14px;font-weight:500;">'+a.name+'</span>'+
+    '<span style="font-size:12px;color:#666;margin-left:8px;">ID: '+a.id+'</span>'+
+    (a.id===adminId?'<span style="font-size:11px;color:#185fa5;margin-left:6px;">（自分）</span>':'')+
+    '</div>'+
+    (a.id!==adminId?'<button class="del-btn" onclick="delAdmin(\''+a.id+'\')">削除</button>':'')+
+    '</div>';
+  });
+  html+='<div class="sec-title">管理者を追加</div><div class="add-card">'+
+  '<div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:flex-end;">'+
+  '<div><div class="lbl">管理者ID</div><input class="inp" id="new-aid" placeholder="例: admin002" style="margin-bottom:0;"/></div>'+
+  '<div><div class="lbl">名前</div><input class="inp" id="new-aname" placeholder="例: 鈴木先生" style="margin-bottom:0;"/></div>'+
+  '<div><div class="lbl">パスワード</div><input class="inp" id="new-apw" placeholder="パスワード" style="margin-bottom:0;" type="password"/></div>'+
+  '<button class="btn-primary" onclick="addAdmin()">追加</button>'+
+  '</div></div>';
   return html;
 }
 
@@ -244,14 +332,23 @@ function renderQR(){
   '<button class="btn-primary" onclick="updateQR()" style="white-space:nowrap;">更新</button></div></div>';
 }
 
+// ===== 生徒画面 =====
 async function renderStudent(){
-  var res=await db.from('slots').select('*').order('date').order('time');
-  var allSlots=res.data||[];
+  // 生徒の担当管理者を特定して、その管理者のスロットのみ表示
+  var sres=await db.from('students').select('admin_id').eq('id',sid).single();
+  var myAdminId=sres.data?sres.data.admin_id:null;
+
+  var query=db.from('slots').select('*').order('date').order('time');
+  if(myAdminId) query=query.eq('admin_id',myAdminId);
+  var res=await query;
+  var allSlots=(res.data||[]).filter(function(s){return !isPastSlot(s);});
   var mySlot=allSlots.find(function(s){return s.booked_by===sid;});
   var visible=allSlots.filter(function(s){return !s.booked_by||s.booked_by===sid;});
   var dates=[...new Set(visible.map(function(s){return s.date;}))].sort();
+
   var html='<div class="hdr"><span class="hdr-title">こんにちは、'+sname+'さん</span><button class="btn" onclick="logout()">ログアウト</button></div><div class="content">';
-  html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;"><span style="font-size:13px;color:#666;">選択中:</span>'+
+  html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">'+
+  '<span style="font-size:13px;color:#666;">選択中:</span>'+
   (meetingType==='三者'?'<span class="badge-3">三者面談</span>':'<span class="badge-2">二者面談</span>')+
   '<button class="btn" style="font-size:12px;padding:3px 10px;" onclick="backToSelectType()">変更</button></div>';
   if(mySlot) html+='<div class="info-bar">✅ 予約済み（'+mySlot.meeting_type+'面談）: '+fmtDate(mySlot.date)+' '+mySlot.time+'</div>';
@@ -281,16 +378,15 @@ async function renderStudent(){
   html+='</div>';return html;
 }
 
+// ===== QR =====
 function buildQR(){
-  var el=document.getElementById('qr-canvas');
-  if(!el||typeof QRCode==='undefined')return;
+  var el=document.getElementById('qr-canvas');if(!el||typeof QRCode==='undefined')return;
   el.innerHTML='';
   var url=(document.getElementById('custom-url')||{value:window.location.href}).value;
   new QRCode(el,{text:url,width:200,height:200,colorDark:'#1a1a1a',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
 }
 function updateQR(){
-  var u=document.getElementById('custom-url').value.trim();
-  if(!u){toast('URLを入力してください');return;}
+  var u=document.getElementById('custom-url').value.trim();if(!u){toast('URLを入力してください');return;}
   var el=document.getElementById('qr-canvas');if(el)el.innerHTML='';
   var txt=document.getElementById('qr-url-text');if(txt)txt.textContent=u;
   new QRCode(el,{text:u,width:200,height:200,colorDark:'#1a1a1a',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
@@ -311,51 +407,64 @@ function printQR(){
   w.document.close();setTimeout(function(){w.print();},400);
 }
 
-async function doLogin(){
-  var id=document.getElementById('lid').value.trim(),pw=document.getElementById('lpw').value.trim();
-  if(id==='admin'&&pw===ADMIN_PASS){role='admin';screen='admin';render();return;}
-  var res=await db.from('students').select('*').eq('id',id).single();
-  if(res.data){role='student';sid=id;sname=res.data.name;screen='select-type';render();return;}
-  document.getElementById('lerr').textContent='入力内容が正しくありません。';
-}
-function logout(){role=null;sid=null;sname=null;meetingType=null;screen='login';modalId=null;render();}
-function selectType(t){meetingType=t;screen='student';render();}
-function backToSelectType(){screen='select-type';render();}
+// ===== アクション =====
 function setTab(t){adminTab=t;render();}
 function selectAll(){HOURS.forEach(function(h){var c=document.getElementById('cb_'+h.replace(':',''));if(c)c.checked=true;});}
 function clearAll(){HOURS.forEach(function(h){var c=document.getElementById('cb_'+h.replace(':',''));if(c)c.checked=false;});}
 function selectAM(){HOURS.forEach(function(h){var c=document.getElementById('cb_'+h.replace(':',''));if(c)c.checked=parseInt(h)<12;});}
 function selectPM(){HOURS.forEach(function(h){var c=document.getElementById('cb_'+h.replace(':',''));if(c)c.checked=parseInt(h)>=12;});}
 
+// ① admin_idを付けてスロット追加
 async function addBulkSlots(){
   var d=document.getElementById('ndate').value;
   if(!d){toast('日付を選択してください');return;}
   var checked=HOURS.filter(function(h){var c=document.getElementById('cb_'+h.replace(':',''));return c&&c.checked;});
   if(checked.length===0){toast('時間帯を1つ以上選択してください');return;}
-  var rows=checked.map(function(t){return{date:d,time:t};});
+  var rows=checked.map(function(t){return{date:d,time:t,admin_id:adminId};});
   var res=await db.from('slots').upsert(rows,{onConflict:'date,time',ignoreDuplicates:true});
   if(res.error){toast('エラー: '+res.error.message);return;}
   toast(fmtDate(d)+' にスロットを追加しました');render();
 }
+
 async function delSlot(id){
   var res=await db.from('slots').select('booked_by').eq('id',id).single();
   if(res.data&&res.data.booked_by){toast('予約済みのスロットは削除できません');return;}
   await db.from('slots').delete().eq('id',id);
   toast('スロットを削除しました');render();
 }
+
+// ① admin_idを付けて生徒追加
 async function addStudent(){
   var id=document.getElementById('new-sid').value.trim(),nm=document.getElementById('new-sname').value.trim();
   if(!id||!nm){toast('生徒番号と氏名を入力してください');return;}
-  var res=await db.from('students').insert({id:id,name:nm});
+  var res=await db.from('students').insert({id:id,name:nm,admin_id:adminId});
   if(res.error){toast('エラー: '+(res.error.code==='23505'?'その生徒番号はすでに登録されています':res.error.message));return;}
   toast(nm+'さんを登録しました');render();
 }
+
 async function delStudent(id){
   var res=await db.from('slots').select('id').eq('booked_by',id).limit(1);
   if(res.data&&res.data.length>0){toast('予約中の生徒は削除できません');return;}
   await db.from('students').delete().eq('id',id);
   toast('生徒を削除しました');render();
 }
+
+// ① 管理者追加・削除
+async function addAdmin(){
+  var id=document.getElementById('new-aid').value.trim();
+  var nm=document.getElementById('new-aname').value.trim();
+  var pw=document.getElementById('new-apw').value.trim();
+  if(!id||!nm||!pw){toast('ID・名前・パスワードをすべて入力してください');return;}
+  var res=await db.from('admins').insert({id:id,name:nm,password:pw});
+  if(res.error){toast('エラー: '+(res.error.code==='23505'?'そのIDはすでに使われています':res.error.message));return;}
+  toast(nm+'を追加しました');render();
+}
+async function delAdmin(id){
+  if(!confirm('管理者「'+id+'」を削除しますか？')){return;}
+  await db.from('admins').delete().eq('id',id);
+  toast('管理者を削除しました');render();
+}
+
 async function openGcal(id){
   var res=await db.from('slots').select('*').eq('id',id).single();
   if(!res.data)return;
@@ -366,17 +475,44 @@ async function reopenGcal(id){
   var res=await db.from('slots').select('*').eq('id',id).single();
   if(res.data)window.open(buildGcalUrl(res.data),'_blank');
 }
+
 function openModal(id){modalId=id;render();}
 function closeModal(){modalId=null;render();}
+
+// ② 予約変更時にis_changedをtrueに（既存予約がある場合）
 async function confirmBook(id){
-  var res=await db.from('slots').update({booked_by:sid,booked_name:sname,meeting_type:meetingType,cal_added:false}).eq('id',id).is('booked_by',null);
+  // 既に自分の予約があるか確認
+  var prevRes=await db.from('slots').select('id').eq('booked_by',sid).single();
+  var hadPrev=prevRes.data!=null;
+  // 新しい予約を確定
+  var res=await db.from('slots').update({
+    booked_by:sid,booked_name:sname,meeting_type:meetingType,cal_added:false,
+    is_changed:hadPrev, // 前の予約があれば「変更済み」
+    changed_at:hadPrev?new Date().toISOString():null
+  }).eq('id',id).is('booked_by',null);
   if(res.error){toast('予約に失敗しました（すでに予約済みの可能性があります）');closeModal();return;}
+  // 古い予約を解放
+  if(prevRes.data){
+    await db.from('slots').update({booked_by:null,booked_name:null,meeting_type:null,cal_added:false,is_changed:false,changed_at:null}).eq('id',prevRes.data.id);
+  }
   modalId=null;toast('予約が完了しました！');render();
 }
+
 async function cancelBook(id){
-  await db.from('slots').update({booked_by:null,booked_name:null,meeting_type:null,cal_added:false}).eq('id',id);
+  await db.from('slots').update({booked_by:null,booked_name:null,meeting_type:null,cal_added:false,is_changed:false,changed_at:null}).eq('id',id);
   toast('予約を取り消しました');render();
 }
+
+// ③ 管理者による予約削除
+async function deleteReservation(id){
+  if(!confirm('この予約を削除しますか？\n（スロット自体は残ります）')){return;}
+  await db.from('slots').update({booked_by:null,booked_name:null,meeting_type:null,cal_added:false,is_changed:false,changed_at:null}).eq('id',id);
+  toast('予約を削除しました');render();
+}
+
+// 過去の予約表示トグル（将来拡張用）
+function togglePastRes(){render();}
+
 render();
 </script>
 </body>
